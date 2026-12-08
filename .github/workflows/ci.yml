@@ -26,7 +26,7 @@ jobs:
       - run: python -m pytest -q
       - run: python -m ruff check .
       - run: python -m ruff format --check .
-      - run: python -m mypy pysona.py
+      - run: python -m mypy
   package:
     runs-on: ubuntu-latest
     steps:
@@ -39,4 +39,9 @@ jobs:
       - run: python -m twine check dist/*
       - run: python -m pip install --force-reinstall --no-deps dist/*.whl
       - run: python -c "import pysona; from importlib.metadata import version; assert pysona.__version__ == version('pysona'); print(pysona.__file__)"
+        working-directory: ${{ runner.temp }}
+      - run: python -c "from pathlib import Path; import pysona; assert Path(pysona.__file__).with_name('py.typed').is_file()"
+        working-directory: ${{ runner.temp }}
+      - run: python -c "import shutil; from pathlib import Path; shutil.copyfile('tests/typing_consumer.py', Path(r'${{ runner.temp }}') / 'typing_consumer.py')"
+      - run: python -m mypy --strict typing_consumer.py
         working-directory: ${{ runner.temp }}

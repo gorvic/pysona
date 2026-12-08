@@ -18,7 +18,7 @@ from uuid import uuid4
 
 import httpx
 
-__version__ = "1.0.1"
+__version__ = "1.0.2"
 __all__ = [
     "Sona",
     "AsyncSona",

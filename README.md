@@ -2,9 +2,9 @@
 
 **Українська** | [English](README.en.md)
 
-Неофіційний Python SDK для API синтезу мовлення SONA. Поточна версія: 1.0.1.
+Неофіційний Python SDK для API синтезу мовлення SONA. Поточна версія: 1.0.2.
 
-PySona підтримує одиночний і паралельний синтез, завантаження MP3 та субтитрів, отримання інформації про обліковий запис і відновлення завантажень за ID завдання. Увесь виробничий код міститься в `pysona.py`. Потрібен Python 3.12+; єдина зовнішня залежність — `httpx`.
+PySona підтримує одиночний і паралельний синтез, завантаження MP3 та субтитрів, отримання інформації про обліковий запис і відновлення завантажень за ID завдання. Увесь виробничий код міститься в `pysona/__init__.py`. Потрібен Python 3.12+; єдина зовнішня залежність — `httpx`.
 
 ## Встановлення
 
@@ -14,11 +14,13 @@ PySona підтримує одиночний і паралельний синт�
 python -m pip install .
 ```
 
-Альтернативний спосіб — копіювання автономного модуля `pysona.py` до проєкту та встановлення залежності з `requirements.txt`:
+Якщо ви не бажаєте встановлювати PySona як пакет, просто збережіть файл [`pysona/__init__.py`](pysona/__init__.py) з GitHub-репозиторію під назвою `pysona.py` та додайте його до свого проєкту. Встановіть єдину зовнішню залежність, якщо її ще немає:
 
 ```sh
-python -m pip install -r requirements.txt
+python -m pip install "httpx>=0.28,<1"
 ```
+
+PySona містить вбудовані анотації типів і маркер `py.typed` відповідно до PEP 561. Mypy може перевіряти типи встановленого SDK без додаткових stub-файлів або винятків для імпорту. Публічні імпорти (`from pysona import Sona, AsyncSona`) не змінилися.
 
 ## Швидкий старт
 
@@ -86,7 +88,7 @@ python -m pip install -r requirements.dev.txt
 python -m pytest -q
 python -m ruff check .
 python -m ruff format --check .
-python -m mypy pysona.py
+python -m mypy
 ```
 
 Тести використовують HTTP-моки та не витрачають кредити. Див. [CONTRIBUTING.md](CONTRIBUTING.md), [DESIGN.md](DESIGN.md), [AUDIT.md](AUDIT.md) та [CHANGELOG.md](CHANGELOG.md).

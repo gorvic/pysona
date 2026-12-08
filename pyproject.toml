@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pysona"
-version = "1.0.1"
+version = "1.0.2"
 description = "Unofficial Python SDK for SONA TTS API"
 requires-python = ">=3.12"
 readme = "README.en.md"
@@ -21,7 +21,10 @@ classifiers = [
 dev = ["pytest>=8", "ruff", "mypy", "build", "twine"]
 
 [tool.setuptools]
-py-modules = ["pysona"]
+packages = ["pysona"]
+
+[tool.setuptools.package-data]
+pysona = ["py.typed"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
@@ -36,4 +39,4 @@ select = ["E", "F", "I", "UP"]
 
 [tool.mypy]
 strict = true
-files = ["pysona.py"]
+files = ["pysona"]

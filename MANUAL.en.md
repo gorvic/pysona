@@ -4,7 +4,7 @@
 
 ## 1. Setup and scope
 
-Python 3.12+, `httpx>=0.28,<1`. Local installation is available through `python -m pip install .` or by copying `pysona.py` and installing dependencies from `requirements.txt`. API credentials and voice IDs are issued by SONA. The default API endpoint is `https://api.sonapro.ai`. Real credentials must not be committed to version control. Examples below assume `key` and `voice_id` are already defined and output directories exist. Live synthesis may incur charges.
+Python 3.12+, `httpx>=0.28,<1`. To install the package, run `python -m pip install .` from the repository root. If you prefer not to install PySona as a package, simply save the [`pysona/__init__.py`](pysona/__init__.py) file from the GitHub repository as `pysona.py` and add it to your project. If needed, install the dependency with `python -m pip install "httpx>=0.28,<1"`. Imports are identical in both cases. API credentials and voice IDs are issued by SONA. The default API endpoint is `https://api.sonapro.ai`. Real credentials must not be committed to version control. Examples below assume `key` and `voice_id` are already defined and output directories exist. Live synthesis may incur charges.
 
 The SDK handles MP3 speech, subtitles, account information and recovery. It does not provide voice catalogues, cloning, dubbing, video, persistent queues, caching, text splitting or audio concatenation.
 

@@ -2,9 +2,9 @@
 
 [Українська](README.md) | **English**
 
-An unofficial Python SDK for the SONA text-to-speech API. Current version: 1.0.1.
+An unofficial Python SDK for the SONA text-to-speech API. Current version: 1.0.2.
 
-PySona supports single and concurrent synthesis, MP3 and subtitle downloads, account information and recovery by job ID. All production code lives in `pysona.py`. It requires Python 3.12+ and has just one external dependency, `httpx`.
+PySona supports single and concurrent synthesis, MP3 and subtitle downloads, account information and recovery by job ID. All production code lives in `pysona/__init__.py`. It requires Python 3.12+ and has just one external dependency, `httpx`.
 
 ## Installation
 
@@ -14,11 +14,13 @@ From the root of the extracted repository:
 python -m pip install .
 ```
 
-Alternatively, the standalone `pysona.py` module can be copied into a project; its dependency is installed from `requirements.txt`:
+If you prefer not to install PySona as a package, simply save the [`pysona/__init__.py`](pysona/__init__.py) file from the GitHub repository as `pysona.py` and add it to your project. Install its only external dependency if it is not already installed:
 
 ```sh
-python -m pip install -r requirements.txt
+python -m pip install "httpx>=0.28,<1"
 ```
+
+PySona includes inline type annotations and the PEP 561 `py.typed` marker. The installed SDK exposes its types to mypy without additional stubs or import overrides. Public imports (`from pysona import Sona, AsyncSona`) are unchanged.
 
 ## Quick start
 
@@ -86,7 +88,7 @@ python -m pip install -r requirements.dev.txt
 python -m pytest -q
 python -m ruff check .
 python -m ruff format --check .
-python -m mypy pysona.py
+python -m mypy
 ```
 
 Tests use HTTP mocks and consume no credits. See [CONTRIBUTING.md](CONTRIBUTING.md), [DESIGN.md](DESIGN.md), [AUDIT.md](AUDIT.md) and [CHANGELOG.md](CHANGELOG.md).
