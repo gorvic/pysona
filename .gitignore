@@ -1,0 +1,21 @@
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+.env
+
+# Local credentials and logs
+.env.*
+!.env.example
+*.log
+
+# Example output
+/audio/
+
+# Private local test script
+/example_code.py
