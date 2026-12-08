@@ -2,7 +2,7 @@
 
 [Українська](README.md) | **English**
 
-An unofficial Python SDK for the SONA text-to-speech API. Version 1.0.0 is the initial public release.
+An unofficial Python SDK for the SONA text-to-speech API. Current version: 1.0.1.
 
 PySona supports single and concurrent synthesis, MP3 and subtitle downloads, account information and recovery by job ID. All production code lives in `pysona.py`. It requires Python 3.12+ and has just one external dependency, `httpx`.
 
@@ -14,7 +14,7 @@ From the root of the extracted repository:
 python -m pip install .
 ```
 
-Alternatively, copy `pysona.py` into your project and install the dependency from `requirements.txt`:
+Alternatively, the standalone `pysona.py` module can be copied into a project; its dependency is installed from `requirements.txt`:
 
 ```sh
 python -m pip install -r requirements.txt
@@ -22,10 +22,9 @@ python -m pip install -r requirements.txt
 
 ## Quick start
 
-Set the `SONA_API_KEY` environment variable to your API key and `SONA_VOICE_ID` to an available voice ID. Never commit your key. The destination directory must exist.
+The example uses placeholders for the API key and voice ID. Real credentials must not be committed to version control. The destination directory must exist.
 
 ```python
-import os
 from pathlib import Path
 
 from pysona import Sona
@@ -34,8 +33,8 @@ output = Path("audio")
 output.mkdir(exist_ok=True)
 
 with Sona.connect(
-    api_key=os.environ["SONA_API_KEY"],
-    voice=os.environ["SONA_VOICE_ID"],
+    api_key="your-api-key",
+    voice="your-voice-id",
     save_path=output,
     subtitles_format="srt",
 ) as sona:
@@ -47,7 +46,7 @@ with Sona.connect(
 
 ## Synthesis from files
 
-Inside an open client context, use `file` instead of `text`. If `path` is omitted, the source basename with an `.mp3` extension is saved under `save_path` (or the current directory).
+Within an open client context, `file` specifies a local input file instead of `text`. If `path` is omitted, the source basename with an `.mp3` extension is saved under `save_path` (or the current directory).
 
 ```python
 sona.synthesize(file="./scripts/story.txt")
@@ -55,12 +54,19 @@ sona.enqueue(file="./scripts/next.txt", path="next.mp3", encoding="utf-8")
 sona.wait()
 ```
 
-See [example.py](example.py) for a runnable example. Set the environment variables above and run `python example.py`; this uses the live API and may consume credits.
+The standalone [example.py](example.py) exposes `API_KEY`, `VOICE_ID`, `CONNECTIONS_LIMIT`, `TEXT` and `FILE` at the top of the file. `CONNECTIONS_LIMIT = 1` demonstrates single synthesis; a larger positive integer demonstrates queued synthesis. File synthesis is demonstrated only when the input file exists. `python example.py` uses the live API and may consume credits.
 
 ## Concurrent synthesis
 
+`max_concurrent_jobs: int = 1` is an optional keyword-only connection parameter for both clients. Omission or an invalid value (including `None`, booleans, strings, non-integers and integers below one) selects sequential execution without an exception. A positive integer above one caps concurrent jobs per client. Server capacity is queried only for a batch with at least two jobs requiring synthesis and a local limit above one. Single synthesis and sequential batches do not query account or activity information; server rate limits still apply.
+
 ```python
-with Sona.connect(api_key=key, voice=voice_id, subtitles_format="srt") as sona:
+with Sona.connect(
+    api_key=key,
+    voice=voice_id,
+    subtitles_format="srt",
+    max_concurrent_jobs=2,
+) as sona:
     sona.enqueue("First", "001.mp3")
     sona.enqueue("Second", "002.mp3", subtitles_format="vtt")
     sona.enqueue("Third", "003.mp3", subtitles_format=None)

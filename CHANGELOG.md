@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.1 — 2026-12-08
+
+- Expose `max_concurrent_jobs` explicitly in both client factories.
+- Default to sequential synthesis; invalid concurrency limits fall back to one job.
+- Discover server capacity only when concurrent synthesis is requested and needed.
+- Expand the bilingual API reference and simplify the standalone synthesis example.
+- Add offline regression tests for concurrency limits.
+
 ## 1.0.0 — 2026-12-08
 
 Initial public release.

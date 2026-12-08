@@ -18,7 +18,7 @@ from uuid import uuid4
 
 import httpx
 
-__version__ = "1.0.0"
+__version__ = "1.0.1"
 __all__ = [
     "Sona",
     "AsyncSona",
@@ -630,13 +630,13 @@ class _Scheduler:
         transport: _Transport,
         runner: _JobRunner,
         *,
-        max_concurrent_jobs: int = 10,
+        max_concurrent_jobs: int = 1,
         refresh_interval: float = 2,
         admission_timeout: float = 600,
     ) -> None:
         """Configure local concurrency, slot refresh interval and admission deadline."""
         if type(max_concurrent_jobs) is not int or max_concurrent_jobs < 1:
-            raise ValueError("Expected a positive concurrency limit")
+            max_concurrent_jobs = 1
         for value in (refresh_interval, admission_timeout):
             if not math.isfinite(value) or value <= 0:
                 raise ValueError("Expected positive finite scheduling timeouts")
@@ -762,15 +762,17 @@ class _Scheduler:
             observed = (await self._transport.activity()).active_ids()
             return limit, observed - own
 
+        # Discover server capacity only for a batch that can actually run concurrently.
+        parallel = self._limit > 1 and len(pending) > 1
         deadline = clock() + self._admission
         next_refresh = 0.0
-        limit = 0
+        limit = 0 if parallel else 1
         external: set[str] = set()
         try:
             while active or (pending and blocked is None):
-                if pending and blocked is None and not active and clock() >= deadline:
+                if parallel and pending and blocked is None and not active and clock() >= deadline:
                     blocked = SonaJobError("Waiting for a free slot exceeded deadline")
-                if pending and blocked is None and clock() >= next_refresh:
+                if parallel and pending and blocked is None and clock() >= next_refresh:
                     try:
                         async with asyncio.timeout(max(0.001, deadline - clock()) if not active else self._admission):
                             limit, external = await capacity()
@@ -792,7 +794,7 @@ class _Scheduler:
                     else:
                         active.add(asyncio.create_task(consume(item)))
                 if active:
-                    timeout = max(0.0, next_refresh - clock()) if pending and blocked is None else None
+                    timeout = max(0.0, next_refresh - clock()) if parallel and pending and blocked is None else None
                     done, active = await asyncio.wait(active, timeout=timeout, return_when=asyncio.FIRST_COMPLETED)
                     # Retrieve every completed task, including unexpected exceptions.
                     completed = await asyncio.gather(*done, return_exceptions=True)
@@ -910,7 +912,6 @@ class _ConnectOptions(_Options, total=False):
     base_url: str
     timeout: float
     retry_timeout: float
-    max_concurrent_jobs: int
     poll_interval: float
     poll_timeout: float
     download_timeout: float
@@ -929,7 +930,7 @@ class AsyncSona:
         base_url: str = "https://api.sonapro.ai",
         timeout: float = 120,
         retry_timeout: float = 600,
-        max_concurrent_jobs: int = 10,
+        max_concurrent_jobs: int = 1,
         poll_interval: float = 2,
         poll_timeout: float = 14400,
         download_timeout: float = 600,
@@ -969,9 +970,9 @@ class AsyncSona:
         self._active: asyncio.Task[list[SonaError]] | asyncio.Task[Account] | None = None
 
     @classmethod
-    def connect(cls, api_key: str, **kwargs: Unpack[_ConnectOptions]) -> Self:
-        """Construct a context-managed client with shared defaults; no HTTP is sent."""
-        return cls(api_key, **kwargs)
+    def connect(cls, api_key: str, *, max_concurrent_jobs: int = 1, **kwargs: Unpack[_ConnectOptions]) -> Self:
+        """Construct a client without HTTP; concurrency defaults to one job."""
+        return cls(api_key, max_concurrent_jobs=max_concurrent_jobs, **kwargs)
 
     async def __aenter__(self) -> Self:
         """Open local client resources and return the active client."""
@@ -1238,15 +1239,15 @@ class AsyncSona:
 class Sona:
     """Synchronous facade; all network work shares one context-owned event loop."""
 
-    def __init__(self, api_key: str, **kwargs: Unpack[_ConnectOptions]) -> None:
+    def __init__(self, api_key: str, *, max_concurrent_jobs: int = 1, **kwargs: Unpack[_ConnectOptions]) -> None:
         """Create the asynchronous delegate; the event loop opens on context entry."""
-        self._client = AsyncSona.connect(api_key, **kwargs)
+        self._client = AsyncSona.connect(api_key, max_concurrent_jobs=max_concurrent_jobs, **kwargs)
         self._loop: asyncio.Runner | None = None
 
     @classmethod
-    def connect(cls, api_key: str, **kwargs: Unpack[_ConnectOptions]) -> Self:
-        """Construct a context-managed client with shared defaults; no HTTP is sent."""
-        return cls(api_key, **kwargs)
+    def connect(cls, api_key: str, *, max_concurrent_jobs: int = 1, **kwargs: Unpack[_ConnectOptions]) -> Self:
+        """Construct a client without HTTP; concurrency defaults to one job."""
+        return cls(api_key, max_concurrent_jobs=max_concurrent_jobs, **kwargs)
 
     def __enter__(self) -> Self:
         """Open the synchronous client and its private event loop."""

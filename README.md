@@ -2,7 +2,7 @@
 
 **Українська** | [English](README.en.md)
 
-Неофіційний Python SDK для API синтезу мовлення SONA. Версія 1.0.0 — перший публічний реліз.
+Неофіційний Python SDK для API синтезу мовлення SONA. Поточна версія: 1.0.1.
 
 PySona підтримує одиночний і паралельний синтез, завантаження MP3 та субтитрів, отримання інформації про обліковий запис і відновлення завантажень за ID завдання. Увесь виробничий код міститься в `pysona.py`. Потрібен Python 3.12+; єдина зовнішня залежність — `httpx`.
 
@@ -14,7 +14,7 @@ PySona підтримує одиночний і паралельний синт�
 python -m pip install .
 ```
 
-Або скопіюй `pysona.py` до власного проєкту та встанови залежність із `requirements.txt`:
+Альтернативний спосіб — копіювання автономного модуля `pysona.py` до проєкту та встановлення залежності з `requirements.txt`:
 
 ```sh
 python -m pip install -r requirements.txt
@@ -22,10 +22,9 @@ python -m pip install -r requirements.txt
 
 ## Швидкий старт
 
-Збережи API-ключ у змінній середовища `SONA_API_KEY`, а ID доступного голосу — у `SONA_VOICE_ID`. Не додавай ключ до репозиторію. Каталог призначення має існувати.
+У прикладі наведено умовні значення API-ключа та ID голосу. Реальні облікові дані не повинні потрапляти до системи контролю версій. Каталог призначення має існувати.
 
 ```python
-import os
 from pathlib import Path
 
 from pysona import Sona
@@ -34,8 +33,8 @@ output = Path("audio")
 output.mkdir(exist_ok=True)
 
 with Sona.connect(
-    api_key=os.environ["SONA_API_KEY"],
-    voice=os.environ["SONA_VOICE_ID"],
+    api_key="your-api-key",
+    voice="your-voice-id",
     save_path=output,
     subtitles_format="srt",
 ) as sona:
@@ -47,7 +46,7 @@ with Sona.connect(
 
 ## Синтез із файлів
 
-У відкритому контексті клієнта використовуй `file` замість `text`. Якщо `path` не задано, файл з іменем джерела та розширенням `.mp3` зберігається в `save_path` (або поточному каталозі).
+У відкритому контексті клієнта параметр `file` визначає локальний вхідний файл замість `text`. Якщо `path` не задано, файл з іменем джерела та розширенням `.mp3` зберігається в `save_path` (або поточному каталозі).
 
 ```python
 sona.synthesize(file="./scripts/story.txt")
@@ -55,12 +54,19 @@ sona.enqueue(file="./scripts/next.txt", path="next.mp3", encoding="utf-8")
 sona.wait()
 ```
 
-Готовий до запуску приклад — [example.py](example.py). Задай зазначені вище змінні середовища та виконай `python example.py`; це звернення до реального API, яке може витрачати кредити.
+Автономний приклад [example.py](example.py) містить налаштування `API_KEY`, `VOICE_ID`, `CONNECTIONS_LIMIT`, `TEXT` та `FILE` на початку файла. Значення `CONNECTIONS_LIMIT = 1` демонструє одиночний синтез; більше додатне ціле число — синтез через чергу. Синтез із файла демонструється лише за наявності вхідного файла. Команда `python example.py` звертається до реального API та може витрачати кредити.
 
 ## Паралельна генерація
 
+`max_concurrent_jobs: int = 1` — необов’язковий іменований параметр підключення обох клієнтів. За відсутності або некоректного значення (зокрема `None`, логічних значень, рядків, нецілих чисел та цілих чисел менше одиниці) застосовується послідовний режим без винятку. Додатне ціле число більше одиниці обмежує паралельність одного клієнта. Серверна місткість запитується лише для черги з принаймні двома завданнями, які потребують синтезу, за локального ліміту більше одиниці. Одиночний синтез і послідовні черги не запитують інформацію про обліковий запис чи активність; серверні обмеження частоти запитів залишаються чинними.
+
 ```python
-with Sona.connect(api_key=key, voice=voice_id, subtitles_format="srt") as sona:
+with Sona.connect(
+    api_key=key,
+    voice=voice_id,
+    subtitles_format="srt",
+    max_concurrent_jobs=2,
+) as sona:
     sona.enqueue("First", "001.mp3")
     sona.enqueue("Second", "002.mp3", subtitles_format="vtt")
     sona.enqueue("Third", "003.mp3", subtitles_format=None)

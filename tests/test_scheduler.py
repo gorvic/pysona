@@ -77,14 +77,14 @@ def test_external_slot_refresh(tmp_path: Path) -> None:
                 return httpx.Response(200, json={"jobs": jobs})
             if request.method == "POST":
                 assert refreshes >= 2
-                return httpx.Response(202, json={"job_id": "one"})
+                return httpx.Response(202, json={"job_id": json.loads(request.content)["client_request_id"]})
             if path.endswith("/audio"):
                 return httpx.Response(200, content=b"mp3")
             return httpx.Response(200, json={"status": "done"})
 
         async with _Transport("key", transport=httpx.MockTransport(handle)) as transport:
-            scheduler = _Scheduler(transport, _JobRunner(transport), refresh_interval=0.001)
-            assert not await scheduler.run(batch(tmp_path, 1), lambda _: None)
+            scheduler = _Scheduler(transport, _JobRunner(transport), max_concurrent_jobs=2, refresh_interval=0.001)
+            assert not await scheduler.run(batch(tmp_path, 2), lambda _: None)
 
     asyncio.run(run())
 
@@ -110,7 +110,9 @@ def test_failure_drains_accepted_jobs(tmp_path: Path) -> None:
             return httpx.Response(200, json={"status": "error" if path.endswith("/0") else "done"})
 
         async with _Transport("key", transport=httpx.MockTransport(handle)) as transport:
-            errors = await _Scheduler(transport, _JobRunner(transport)).run(batch(tmp_path, 4), events.append)
+            errors = await _Scheduler(transport, _JobRunner(transport), max_concurrent_jobs=2).run(
+                batch(tmp_path, 4), events.append
+            )
         assert submitted == ["0", "1", "2", "3"]
         assert len(errors) == 1
         assert (tmp_path / "1.mp3").exists()
@@ -129,8 +131,8 @@ def test_zero_slot_deadline(tmp_path: Path) -> None:
 
         async with _Transport("key", transport=httpx.MockTransport(handle)) as transport:
             errors = await _Scheduler(
-                transport, _JobRunner(transport), refresh_interval=0.002, admission_timeout=0.01
-            ).run(batch(tmp_path, 1), lambda _: None)
+                transport, _JobRunner(transport), max_concurrent_jobs=2, refresh_interval=0.002, admission_timeout=0.01
+            ).run(batch(tmp_path, 2), lambda _: None)
         assert "deadline" in str(errors[0])
 
     asyncio.run(run())

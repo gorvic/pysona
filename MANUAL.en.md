@@ -4,7 +4,7 @@
 
 ## 1. Setup and scope
 
-Python 3.12+, `httpx>=0.28,<1`. Install locally using `python -m pip install .`, or copy `pysona.py` and install `requirements.txt`. Obtain your API key and voice ID from SONA. The default API endpoint is `https://api.sonapro.ai`. Keep credentials outside source code. Examples below assume `key` and `voice_id` are already defined and output directories exist. Live synthesis may incur charges.
+Python 3.12+, `httpx>=0.28,<1`. Local installation is available through `python -m pip install .` or by copying `pysona.py` and installing dependencies from `requirements.txt`. API credentials and voice IDs are issued by SONA. The default API endpoint is `https://api.sonapro.ai`. Real credentials must not be committed to version control. Examples below assume `key` and `voice_id` are already defined and output directories exist. Live synthesis may incur charges.
 
 The SDK handles MP3 speech, subtitles, account information and recovery. It does not provide voice catalogues, cloning, dubbing, video, persistent queues, caching, text splitting or audio concatenation.
 
@@ -18,11 +18,11 @@ with Sona.connect(key, voice=voice_id) as sona:
     print(result.job_id, result.path)
 ```
 
-Use a fresh context for each client lifecycle. Do not share one synchronous client between concurrent caller threads or use it inside a running asyncio event loop. Use `AsyncSona` instead. One active operation per client; a local queue may remain pending while a single synthesis or recovery runs.
+Each client supports a single context lifecycle. The synchronous client does not support concurrent caller threads or execution within a running asyncio event loop; `AsyncSona` is intended for asynchronous applications. One active operation per client; a local queue may remain pending while a single synthesis or recovery runs.
 
 | Member | Return value | Meaning |
 |---|---|---|
-| `connect(api_key, **options)` | Client | Constructs a context-managed client |
+| `connect(api_key, *, max_concurrent_jobs=1, **options)` | Client | Constructs a context-managed client |
 | `synthesize(text=None, path=None, *, file=None, encoding="utf-8", **options)` | `SonaResult` | Runs one job, leaving queued work untouched |
 | `enqueue(text=None, path=None, *, file=None, encoding="utf-8", **options)` | `str` | Registers local work; returns request ID; no HTTP |
 | `events()` | Iterator | Runs the current batch and emits events |
@@ -45,12 +45,26 @@ All time values are seconds. Defaults below are SDK defaults, not service guaran
 | `poll_interval` | 2 | Job polling interval |
 | `poll_timeout` | 14400 | Polling deadline |
 | `download_timeout` | 600 | Download deadline |
-| `max_concurrent_jobs` | 10 | Local concurrency ceiling |
+| `max_concurrent_jobs` | `1` | Local concurrency ceiling |
 | `refresh_interval` | 2 | Capacity refresh interval |
 | `admission_timeout` | 600 | Slot admission deadline |
 | `overwrite` | `False` | Replace existing output files |
 | `transport` | `None` | Optional httpx async transport, useful for mocks |
 | `subtitles_format` | `None` | Default subtitle format |
+
+| Parameter | Python type |
+|---|---|
+| `api_key`, `base_url` | `str` |
+| `save_path` | `str \| Path \| None` |
+| `timeout`, `retry_timeout`, `poll_interval`, `poll_timeout`, `download_timeout`, `refresh_interval`, `admission_timeout` | `float` |
+| `max_concurrent_jobs` | `int` |
+| `overwrite` | `bool` |
+| `transport` | `httpx.AsyncBaseTransport \| None` |
+| `subtitles_format` | `str \| None` |
+
+### Concurrency control
+
+`max_concurrent_jobs: int = 1` is keyword-only in both `Sona.connect()` and `AsyncSona.connect()`. Omission and invalid values (including `None`, booleans, strings, non-integers and integers below one) select one job without raising an exception. No string-to-integer conversion is performed. A value above one enables concurrent execution. Only a batch containing at least two jobs requiring synthesis with a local limit above one queries `/v1/me` and `/v1/activity`; single `synthesize()` calls and sequential batches submit directly, with the usual server retry policy. Skipped outputs do not count toward this threshold. The limit is per client, not shared across processes. Workers retain their slots until downloads finish. Credit capacity comes from `Account.jobs_limit`; PAYG retains the documented ten-slot service limit, and mixed batches use the conservative minimum. External active jobs reduce available capacity. A tariff with four slots and a local limit of two permits at most two workers, or one if three external jobs are active. Exhausted capacity causes waiting, not extra submissions. A discovery failure in concurrent mode is reported as an operational failure; no silent fallback is performed.
 
 ## 4. Synthesis settings
 
@@ -127,7 +141,7 @@ Concurrency respects local limits and estimated server capacity. Account and act
 | `SonaJobError` | Failed job, deadline or local output failure |
 | `SonaBatchError` | Legacy type; no longer raised by batch execution |
 
-Invalid input may raise `ValueError` or `TypeError`; invalid client lifecycle may raise `RuntimeError`. Successful audio remains if subtitle download fails. Inspect IDs before retrying. A network error can occur after the server accepts the submission; never blindly submit again with a fresh request ID. Internal retries reuse the same ID and payload. Keep your own request IDs for recovery; the SDK has no persistent state.
+Invalid input may raise `ValueError` or `TypeError`; invalid client lifecycle may raise `RuntimeError`. Successful audio remains if subtitle download fails. A network error can occur after server acceptance. Recovery requires checking the existing identifiers before resubmission with a new ID. Internal retries reuse the same ID and payload. Persistent storage of recovery identifiers is the responsibility of the calling application.
 
 ```python
 with Sona.connect(key, voice=voice_id) as sona:
@@ -143,7 +157,7 @@ with Sona.connect(key) as sona:
     result = sona.resume(known_job_id, "hello.mp3", subtitles_format="vtt", overwrite=True)
 ```
 
-`resume()` polls and downloads an existing job, replacing files on success; it cannot repair a failed remote synthesis or create subtitles that were not requested. If you only need audio, set `subtitles_format=None`. There is no remote cancellation method. The reference documents a 72-hour idempotency retention window; do not assume indefinite protection.
+`resume()` polls and downloads an existing job, replacing files on success; it cannot repair a failed remote synthesis or create subtitles that were not requested. For audio-only recovery, `subtitles_format=None` disables inherited automatic subtitles. There is no remote cancellation method. The reference documents a 72-hour idempotency retention window; protection is not indefinite.
 
 ## 8. Account information
 
@@ -153,7 +167,7 @@ with Sona.connect(key) as sona:
     print(account)
 ```
 
-`account()` returns `Account` or `SonaError`; use `isinstance` for programmatic handling. `Account` fields: `jobs_limit`, `credits_remaining`, optional `credits_total`, `credits_used`, `credits_expiring`, `credits_expires_at`, `tariff`, `tariff_expires_at`, and `unlimited` (boolean). No voice ID is needed for account queries or recovery.
+`account()` returns `Account` or `SonaError`; `isinstance` distinguishes the two result types. `Account` fields: `jobs_limit`, `credits_remaining`, optional `credits_total`, `credits_used`, `credits_expiring`, `credits_expires_at`, `tariff`, `tariff_expires_at`, and `unlimited` (boolean). No voice ID is needed for account queries or recovery.
 
 ## 9. Async applications
 
@@ -166,7 +180,7 @@ from pysona import AsyncSona
 async def main() -> None:
     async with AsyncSona.connect(key, voice=voice_id) as sona:
         result = await sona.synthesize("Hello", "hello.mp3")
-        print(result.path)
+        print(result)
         sona.enqueue("Next", "next.mp3")
         async for event in sona.events():
             print(event)
@@ -175,7 +189,7 @@ async def main() -> None:
 asyncio.run(main())
 ```
 
-`enqueue()` and `finished` are synchronous. Await `synthesize()`, `resume()`, `account()` and `wait()`; use `async for` for `events()`. In an existing event loop, await your coroutine instead of calling `asyncio.run()`.
+`enqueue()` and `finished` are synchronous. `synthesize()`, `resume()`, `account()` and `wait()` require `await`; `events()` requires `async for`. Within an existing event loop, the coroutine is awaited directly rather than through `asyncio.run()`.
 
 ## 10. Reliability and limitations
 
@@ -183,4 +197,4 @@ Downloads use temporary files and per-file atomic replacement. Nonempty content 
 
 ## Existing files and transparent validation
 
-`overwrite=False` is the default for `connect()`, `synthesize()`, `enqueue()` and `resume()`. A job override takes precedence. Complete existing output sets are skipped without HTTP. Partial sets fail without HTTP; use `overwrite=True` or resume a known job with `overwrite=True`. Existing files are replaced only after each individual download succeeds; the audio/subtitle pair is not transactional. Synthesis parameters are sent unchanged; SONA validates their allowed values. PySona validates its own local contracts. Operational server errors are returned, not printed or raised again; programming errors and local input errors may raise. No guessing, correction, automatic billing fallback or content-based caching.
+`overwrite=False` is the default for `connect()`, `synthesize()`, `enqueue()` and `resume()`. A job override takes precedence. Complete existing output sets are skipped without HTTP. Partial sets fail without HTTP; recovery requires an explicit decision to overwrite or resume a known job with `overwrite=True`. Existing files are replaced only after each individual download succeeds; the audio/subtitle pair is not transactional. Synthesis parameters are sent unchanged; SONA validates their allowed values. PySona validates its own local contracts. Operational server errors are returned, not printed or raised again; programming errors and local input errors may raise. No guessing, correction, automatic billing fallback or content-based caching.

@@ -27,7 +27,9 @@ def test_five_jobs_four_slots_and_server_validation(tmp_path: Path) -> None:
             return httpx.Response(200, content=b"audio")
         return httpx.Response(200, json={"status": "done"})
 
-    with Sona.connect("key", voice="v", save_path=tmp_path, transport=httpx.MockTransport(handle)) as sona:
+    with Sona.connect(
+        "key", voice="v", save_path=tmp_path, max_concurrent_jobs=4, transport=httpx.MockTransport(handle)
+    ) as sona:
         for i in range(5):
             sona.enqueue("text", f"{i}.mp3", volume=3 if i == 1 else 1)
         result = sona.wait()
@@ -65,7 +67,7 @@ def test_overwrite_and_account_error(tmp_path: Path) -> None:
 
     def handle(request: httpx.Request) -> httpx.Response:
         calls.append(request)
-        if request.url.path == "/v1/me":
+        if request.url.path == "/v1/me" or request.method == "POST":
             return httpx.Response(401, json={"detail": "Invalid API key"})
         raise AssertionError("Unexpected request")
 
